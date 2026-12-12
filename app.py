@@ -1531,7 +1531,10 @@ def page_needs():
         card("Intent to leave is what people say",
              "Link survey answers to actual departures, to learn whether saying it turns into leaving.",
              foot="From the employee survey", fixed=True),
-    ], 3)
+        card("Worse conditions sit alongside more time off",
+             "Ask about health, mistreatment and manager support in the pulse survey, and track them over time.",
+             foot="From the working conditions survey", fixed=True),
+    ], 4)
 
     section("Minimum data to start predicting",
             "With at least two to three years of history, earlier signals can be lined up with later outcomes.")
@@ -1541,7 +1544,7 @@ def page_needs():
         ["<b>Absence and family leave days</b>", "Team", "Monthly", "The strongest lead we found"],
         ["<b>Headcount, tenure and new hires</b>", "Team", "Monthly", "The base for every rate, and job churn"],
         ["<b>Open roles and time to fill</b>", "Team", "Monthly", "Shows outside pull and strain on those who stay"],
-        ["<b>Short pulse survey</b><br><span class='note'>Intent to leave, workload, recognition, work life balance</span>",
+        ["<b>Short pulse survey</b><br><span class='note'>Intent to leave, workload, recognition, work life balance, manager support</span>",
          "Team", "Quarterly", "How people feel before they act"],
     ], widths=["38%", "12%", "14%", "36%"]))
 
