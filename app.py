@@ -562,7 +562,7 @@ SOURCE_NAMES = {
     "LFS_14100027": ("Labour Force Survey", "14-10-0027-01", "Employment by class of worker"),
     "LFS_14100125": ("Labour Force Survey", "14-10-0125-01", "Reasons for leaving a job"),
     "PSES": ("Public Service Employee Survey", "", "Federal employee survey by department"),
-    "CSWC": ("Canadian Survey on Working Conditions", "", "Working conditions for all employees, 2024 to 2025"),
+    "CSWC": ("Canadian Survey on Working Conditions", "", "Working conditions for all employees"),
 }
 
 
@@ -594,11 +594,16 @@ def page_start():
 
     section("Data loaded")
     rows = []
-    for src, g in df.groupby("source_id"):
+    order = {s: i for i, s in enumerate(SOURCE_NAMES)}
+    for src, g in sorted(df.groupby("source_id"), key=lambda kv: order.get(kv[0], 99)):
         survey, table, what = SOURCE_NAMES.get(src, (src, "", ""))
         sig = ", ".join(sorted({label(c) for c in g["construct"]}))
-        rows.append([f"<b>{what}</b><br><span class='note'>{survey}</span>", sig,
-                     f"{g['year'].min()} to {g['year'].max()}", f"{len(g):,}"])
+        y0, y1 = g["year"].min(), g["year"].max()
+        if src == "CSWC":
+            years = "2024 to 2025"          # one survey round that ran across both years
+        else:
+            years = str(y0) if y0 == y1 else f"{y0} to {y1}"
+        rows.append([f"<b>{what}</b><br><span class='note'>{survey}</span>", sig, years, f"{len(g):,}"])
     html(table_html(["Dataset", "Signals", "Years", "Rows"], rows, numeric=(3,), widths=["34%", "40%", "14%", "12%"]))
     if not has_industry:
         callout("Industry level data is not loaded yet, so Leading signals and Signal combinations are waiting for it. "
