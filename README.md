@@ -7,7 +7,7 @@ An interactive dashboard and a reproducible data pipeline that test what Canadia
 tell a business owner about workplace problems (turnover, absence, people planning to leave)
 **before** they happen, and what data it would take to actually predict them.
 
-**Live dashboard:** _add your Streamlit Cloud link here_
+**Live dashboard:** https://workplace-early-warning-signals-snj.streamlit.app/
 
 ---
 
