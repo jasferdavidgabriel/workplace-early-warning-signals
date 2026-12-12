@@ -603,6 +603,116 @@ def from_outputs(summary_path, extra_path):
                                       "construct", "subgroup"], keep="last")
 
 
+# ---------------------------------------------------------------- CSWC
+
+# Canadian Survey on Working Conditions 2024 to 2025, public use microdata (fixed width text).
+# Column positions are from the official layout file (CSWC2025_PUMF.dct), 1 based and inclusive.
+CSWC_COLS = {
+    "COWMAIN3": (13, 13), "NAICS8": (164, 165), "CSWCWT": (174, 185),
+    "WLS_05": (142, 143), "WLS_06": (144, 145), "SE_10_1": (84, 84), "WI_05_2": (51, 52),
+    "WTQ_45": (46, 46), "SE_05_2": (74, 75), "SE_15_2": (90, 91), "HS_10": (153, 153),
+    "EXP_ASB": (96, 96), "HS_05": (152, 152), "PRP_05_2": (131, 131), "PRP_05_1": (130, 130),
+    "WTQ_60": (48, 48),
+}
+CSWC_NAICS8 = {
+    "01": "Agriculture, forestry, fishing and mining", "02": "Construction", "03": "Manufacturing",
+    "04": "Retail, accommodation and food", "05": "Education and public administration",
+    "06": "Health care and social assistance", "07": "Finance, real estate and professional services",
+    "08": "All other industries",
+}
+# construct, variable, codes that count, valid codes, layer, plain description
+CSWC_MEASURES = [
+    ("cswc_job_satisfied", "WLS_05", range(8, 11), range(0, 11), "how people feel",
+     "Rated job satisfaction 8 to 10 out of 10"),
+    ("cswc_wlb_satisfied", "WLS_06", range(8, 11), range(0, 11), "how people feel",
+     "Rated work life balance satisfaction 8 to 10 out of 10"),
+    ("cswc_enough_time", "SE_10_1", (1, 2), range(1, 6), "workplace",
+     "Enough time to get the job done always or most of the time"),
+    ("cswc_tight_deadlines", "WI_05_2", (1, 2, 3), range(1, 7), "workplace",
+     "Tight deadlines at least three quarters of the time"),
+    ("cswc_unpaid_work", "WTQ_45", (1, 2, 3), range(1, 6), "workplace",
+     "Unpaid work in free time several times a month or more"),
+    ("cswc_manager_support", "SE_05_2", (1, 2), range(1, 6), "workplace",
+     "Manager helps and supports always or most of the time"),
+    ("cswc_recognition", "SE_15_2", (1, 2), range(1, 6), "workplace",
+     "Boss gives praise and recognition (agree)"),
+    ("cswc_health_harm", "HS_10", (1,), (1, 2), "how people feel",
+     "Health problem caused or made worse by the job in the last 12 months"),
+    ("cswc_mistreatment", "EXP_ASB", (1,), (1, 2), "workplace",
+     "Experienced workplace mistreatment in the last 12 months"),
+    ("cswc_mental_fair_poor", "HS_05", (4, 5), range(1, 6), "how people feel",
+     "Rates own mental health fair or poor"),
+    ("cswc_job_loss_risk", "PRP_05_2", (1, 2), range(1, 6), "bigger picture",
+     "Thinks they might lose their job in the next 6 months (agree)"),
+    ("cswc_career_prospects", "PRP_05_1", (1, 2), range(1, 6), "workplace",
+     "Job offers good prospects for career advancement (agree)"),
+    ("cswc_hard_time_off", "WTQ_60", (3, 4), range(1, 5), "workplace",
+     "Difficult to take an hour or two off for personal or family matters"),
+]
+
+
+def cswc_file(raw_dir):
+    """Find the main CSWC PUMF data file: the largest CSWC .txt that is not a README
+    or the bootstrap weights file."""
+    found = []
+    for root, _, names in os.walk(raw_dir):
+        for n in names:
+            low = n.lower()
+            if (low.startswith("cswc") and "pumf" in low and low.endswith(".txt")
+                    and "bsw" not in low and "readme" not in low and "lisez" not in low):
+                p = os.path.join(root, n)
+                found.append((os.path.getsize(p), p))
+    found = [f for f in found if f[0] > 100_000]   # real data file is several MB, READMEs are small
+    return max(found)[1] if found else None
+
+
+def cswc(path):
+    """Canadian Survey on Working Conditions 2024 to 2025: weighted shares for employees,
+    overall, public vs private, and by the survey's 8 industry groups."""
+    names = list(CSWC_COLS)
+    specs = [(CSWC_COLS[c][0] - 1, CSWC_COLS[c][1]) for c in names]
+    df = pd.read_fwf(path, colspecs=specs, names=names, dtype=str, encoding="latin-1")
+    log(f"  CSWC rows in file: {len(df):,}")
+    df["w"] = pd.to_numeric(df["CSWCWT"], errors="coerce")
+    df = df[df["COWMAIN3"].isin(["1", "2"]) & df["w"].notna()].copy()   # employees only
+    log(f"  employees kept: {len(df):,} (self employed excluded)")
+    if df.empty:
+        log("  no employee rows found: check that this is the CSWC data file, not a README")
+        return []
+    df["sector"] = df["COWMAIN3"].map({"1": "Public employees", "2": "Private employees"})
+    df["group"] = df["NAICS8"].str.zfill(2).map(CSWC_NAICS8)
+
+    groups = [("All industries", "All employees", pd.Series(True, index=df.index))]
+    for s in ("Public employees", "Private employees"):
+        groups.append(("All industries", s, df["sector"] == s))
+    for code, g in CSWC_NAICS8.items():
+        groups.append((g, "CSWC industry group", df["group"] == g))
+
+    out = []
+    for construct, var, hit, valid, layer, desc in CSWC_MEASURES:
+        v = pd.to_numeric(df[var], errors="coerce")
+        ok = v.isin(list(valid))
+        recs = []
+        for ind, sub, m in groups:
+            sel = m & ok
+            n = int(sel.sum())
+            if n < 30:          # too few respondents for a stable estimate
+                continue
+            share = 100 * df.loc[sel & v.isin(list(hit)), "w"].sum() / df.loc[sel, "w"].sum()
+            recs.append({"YEAR": "2025", "VALUE": round(share, 1), "industry": ind, "sub": sub,
+                         "note": f"CSWC 2024 to 2025, employees, {n:,} respondents. {desc}."})
+        r = pd.DataFrame(recs)
+        part = rows(r, "CSWC", layer, construct, "% of employees", f"{var}: {desc}",
+                    industry="industry", subgroup="sub")
+        out.append(part)
+        tot = r[r["sub"] == "All employees"]["VALUE"]
+        pub = r[r["sub"] == "Public employees"]["VALUE"]
+        prv = r[r["sub"] == "Private employees"]["VALUE"]
+        log(f"  {construct}: all {tot.iloc[0] if len(tot) else 'n/a'}%, public "
+            f"{pub.iloc[0] if len(pub) else 'n/a'}%, private {prv.iloc[0] if len(prv) else 'n/a'}%")
+    return out
+
+
 # ---------------------------------------------------------------- main
 
 def standardize(df):
@@ -672,6 +782,15 @@ def main():
             years = sorted(pp["observation_date"].unique())
             log(f"  PSES combined: {len(pp)} rows, survey years {', '.join(years)}")
             frames.append(pp)
+        cf = cswc_file(a.raw_dir)
+        if cf:
+            log(f"CSWC: {cf}")
+            try:
+                frames += cswc(cf)
+            except Exception as ex:
+                log(f"  ERROR in CSWC: {ex}")
+        else:
+            log("CSWC: no file found (unzip the CSWC PUMF into raw/new_downloads/cswc)")
         if not frames:
             sys.exit("No tables processed. Put CSVs in raw/ or use --download.")
         df = pd.concat(frames, ignore_index=True)

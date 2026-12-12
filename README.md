@@ -7,19 +7,24 @@ An interactive dashboard and a reproducible data pipeline that test what Canadia
 tell a business owner about workplace problems (turnover, absence, people planning to leave)
 **before** they happen, and what data it would take to actually predict them.
 
+<<<<<<< HEAD
 **Live dashboard:** https://workplace-early-warning-signals-snj.streamlit.app/
+=======
+**Live dashboard:** [workplace-early-warning-signals-snj.streamlit.app](https://workplace-early-warning-signals-snj.streamlit.app)
+>>>>>>> ce9d33f (Add Canadian Survey on Working Conditions: new page 5, report and README updates)
 
 ---
 
-## The client's four questions
+## Four questions
 
 | # | Question | Dashboard page |
 |---|----------|----------------|
 | 1 | Which signals are the strongest early warnings? | 1. Leading signals |
 | 2 | Are combinations of signals more meaningful than single signals? | 2. Signal combinations |
 | 3 | What can we confidently say, and what is only an interesting observation? | 3. Confidence check |
-| 4 | What data would we need to actually predict? | 5. Path to prediction |
+| 4 | What data would we need to actually predict? | 6. Path to prediction |
 |   | Applying the diagnostic to one real sector | 4. Public sector |
+|   | Comparing working conditions across all industries | 5. Working conditions |
 
 ## Headline findings
 
@@ -31,6 +36,10 @@ tell a business owner about workplace problems (turnover, absence, people planni
 - **Public sector.** Public administration has the highest absence of any industry every year.
   Across about 70 federal departments, lower work life balance goes with higher intent to leave
   (−0.36), and all four workplace ratings moved in the expected direction from 2022 to 2024.
+- **Working conditions.** In the national Canadian Survey on Working Conditions (2024 to 2025),
+  public sector employees report more mistreatment (49% vs 28%), more unpaid work (25% vs 11%) and
+  less time to do the job (70% vs 81%) than private employees. Health care is the weakest of 8
+  industry groups on 5 of 6 key measures, and groups with worse conditions have more time off.
 - **Bottom line.** Public, industry level data can describe workplace problems but cannot yet
   predict them. Prediction needs monthly team level data with two to three years of history.
 
@@ -63,8 +72,9 @@ when the data is refreshed.
 | Statistics Canada, Labour Force Survey | 14-10-0125 | People who left a job because they were dissatisfied, by age |
 | Statistics Canada, Job Vacancy and Wage Survey | 14-10-0400 | Job vacancies by industry |
 | Treasury Board of Canada, Public Service Employee Survey | Open data | Intent to leave and workplace ratings by federal department (2019, 2020, 2022, 2024) |
+| Statistics Canada, Canadian Survey on Working Conditions | PUMF, [10.25318/142500012026001-eng](https://doi.org/10.25318/142500012026001-eng) | Working conditions for about 23,000 workers, public vs private and 8 industry groups (2024 to 2025) |
 
-All sources are harmonized to 16 industries.
+All sources are harmonized to 16 industries. The working conditions survey only reports 8 broad groups, so the dashboard regroups the 16 industries into those 8 when comparing the two.
 
 ---
 
@@ -103,6 +113,8 @@ The browser opens at http://localhost:8501. The repository already includes a bu
 1. Download the tables above from Statistics Canada (CSV, full table) and the PSES files from
    open.canada.ca (`subset-4-sous-ensemble-4_hist.csv` and `main-principal.csv`).
 2. Put the StatCan files in `raw/` and the PSES files in `raw/new_downloads/`.
+   Unzip the Canadian Survey on Working Conditions PUMF into `raw/new_downloads/cswc/` (on a Mac use
+   `ditto -x -k file.zip raw/new_downloads/cswc`, then rename the data folder to `Data`).
 3. Run:
 
 ```bash

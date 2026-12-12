@@ -40,6 +40,35 @@ SIGNALS = {
     "pses_work_life": ("Work life balance", "Share of federal employees positive about work life balance support", 0, "Workplace"),
     "pses_tools": ("Tools and equipment", "Share of federal employees positive about tools and equipment", 0, "Workplace"),
 }
+CSWC_SIGNALS = {
+    "cswc_job_satisfied": ("Highly satisfied with job", "Rated job satisfaction 8 to 10 out of 10", -1, "How people feel"),
+    "cswc_wlb_satisfied": ("Highly satisfied with work life balance", "Rated work life balance 8 to 10 out of 10", -1, "How people feel"),
+    "cswc_enough_time": ("Enough time to do the job", "Enough time to get the job done always or most of the time", -1, "Workplace"),
+    "cswc_tight_deadlines": ("Tight deadlines most of the time", "Tight deadlines at least three quarters of the time", +1, "Workplace"),
+    "cswc_unpaid_work": ("Unpaid work in free time", "Unpaid work in free time several times a month or more", +1, "Workplace"),
+    "cswc_manager_support": ("Supportive manager", "Manager helps and supports always or most of the time", -1, "Workplace"),
+    "cswc_recognition": ("Praise from boss", "Boss gives praise and recognition (agree)", -1, "Workplace"),
+    "cswc_health_harm": ("Health harmed by the job", "Health problem caused or made worse by the job, last 12 months", +1, "How people feel"),
+    "cswc_mistreatment": ("Workplace mistreatment", "Experienced workplace mistreatment, last 12 months", +1, "Workplace"),
+    "cswc_mental_fair_poor": ("Fair or poor mental health", "Rates own mental health fair or poor", +1, "How people feel"),
+    "cswc_job_loss_risk": ("Fears losing job", "Thinks they might lose their job in the next 6 months", +1, "Bigger picture"),
+    "cswc_career_prospects": ("Good career prospects", "Job offers good prospects for career advancement", -1, "Workplace"),
+    "cswc_hard_time_off": ("Hard to take time off", "Difficult to take an hour or two off for personal or family matters", +1, "Workplace"),
+}
+SIGNALS.update(CSWC_SIGNALS)
+# Our 16 Labour Force Survey industries mapped onto the survey's 8 broader groups
+TO_CSWC8 = {
+    "Agriculture": "Agriculture, forestry, fishing and mining", "Natural resources": "Agriculture, forestry, fishing and mining",
+    "Construction": "Construction", "Manufacturing": "Manufacturing",
+    "Wholesale and retail trade": "Retail, accommodation and food", "Accommodation and food services": "Retail, accommodation and food",
+    "Educational services": "Education and public administration", "Public administration": "Education and public administration",
+    "Health care and social assistance": "Health care and social assistance",
+    "Finance, insurance and real estate": "Finance, real estate and professional services",
+    "Professional, scientific and technical services": "Finance, real estate and professional services",
+    "Utilities": "All other industries", "Transportation and warehousing": "All other industries",
+    "Information, culture and recreation": "All other industries",
+    "Business, building and other support services": "All other industries", "Other services": "All other industries",
+}
 PSES_CONSTRUCTS = ["pses_intent_to_leave", "pses_workload", "pses_recognition", "pses_work_life", "pses_tools"]
 LAYERS = [
     ("Workplace", "Workload, recognition, leadership, tools", "Employee survey (PSES), Working Conditions survey (CSWC)"),
@@ -533,6 +562,7 @@ SOURCE_NAMES = {
     "LFS_14100027": ("Labour Force Survey", "14-10-0027-01", "Employment by class of worker"),
     "LFS_14100125": ("Labour Force Survey", "14-10-0125-01", "Reasons for leaving a job"),
     "PSES": ("Public Service Employee Survey", "", "Federal employee survey by department"),
+    "CSWC": ("Canadian Survey on Working Conditions", "", "Working conditions for all employees, 2024 to 2025"),
 }
 
 
@@ -555,7 +585,7 @@ def page_start():
                           foot=f"<div class='label'>Data</div><p class='src'>{src}</p>{status}"))
     grid(cards, 4)
 
-    section("The client's four questions", "Pages 1 to 3 answer the first three. Page 4 applies the signals to the public sector, and page 5 closes with what we would need to predict.")
+    section("Four questions", "Pages 1 to 3 answer the first three. Page 4 applies the signals to the public sector, page 5 compares working conditions across all industries, and page 6 closes with what we would need to predict.")
     qs = [("Which signals come first?", "The strongest early signals, and where they are flashing now.", "Leading signals"),
           ("Are combinations stronger?", "Whether two signals together warn more than either alone.", "Signal combinations"),
           ("What can we confidently say?", "Assumptions tested against the data, and how strong the evidence is.", "Confidence check"),
@@ -954,7 +984,7 @@ def page_public():
                        f"Compared with its <b>own average</b>, it pointed the right way in <b>{match_own} of {n} years</b>.")
             share = match_own / n
             if share >= 0.7:
-                txt += (" Comparing a sector with its own past works better here, which is why page 5 recommends "
+                txt += (" Comparing a sector with its own past works better here, which is why page 6 recommends "
                         "tracking each team against its own history. With only a few years, this is an illustration, "
                         "not proof.")
             elif share > 0.35:
@@ -1094,7 +1124,7 @@ def page_public():
         callout("<ol style='margin:.2rem 0 0;padding-left:1.2rem'>" +
                 "".join(f"<li style='margin-bottom:.35rem'>{t}</li>" for t in bottom) +
                 "<li>To move from describing to predicting, the next step is actual departures by department, so intent "
-                "to leave and absence can be tested against who really left (see page 5).</li></ol>", "Bottom line")
+                "to leave and absence can be tested against who really left (see page 6).</li></ol>", "Bottom line")
 
     # Supporting charts
     html("<hr class='rule'>")
@@ -1340,6 +1370,146 @@ def page_confidence():
             "common assumptions. It cannot yet predict what will happen inside a specific organization.", "Bottom line")
 
 
+def page_conditions():
+    page_header("New data · Canadian Survey on Working Conditions", "Working conditions across industries",
+                "The first national survey of working conditions for all employees, public and private, collected in "
+                "2024 and 2025. It fills our biggest gap: how people feel at work outside the federal public service. "
+                "With one round so far, it lets us compare groups, not yet test an early warning.")
+    c = df[df["source_id"] == "CSWC"]
+    if c.empty:
+        callout("The Canadian Survey on Working Conditions is not loaded yet. Unzip the public use microdata file into "
+                "raw/new_downloads/cswc and rerun the pipeline.", "Coming next", "warn")
+        return
+    order = [k for k in CSWC_SIGNALS if k in set(c["construct"])]
+    allind = c[c["industry_naics"] == "All industries"].pivot_table(index="construct", columns="subgroup", values="raw_value")
+
+    # 1. Public vs private
+    section("1. Public and private employees",
+            "Share of employees in each group. Weighted with the official survey weights, so each number describes "
+            "all employees in Canada, not just the people who answered.")
+    if {"Public employees", "Private employees"} <= set(allind.columns):
+        t = allind.reindex(order).dropna(subset=["Public employees", "Private employees"])
+        t["gap"] = t["Public employees"] - t["Private employees"]
+        t = t.reindex(t["gap"].abs().sort_values().index)
+        names = [label(k) for k in t.index]
+        fig = go.Figure()
+        for col, colour in (("Public employees", BLUE), ("Private employees", VIOLET)):
+            fig.add_trace(go.Bar(y=names, x=t[col], name=col.replace(" employees", ""), orientation="h",
+                                 marker=dict(color=colour, cornerradius=3),
+                                 text=[f"{v:.0f}%" for v in t[col]], textposition="outside", cliponaxis=False,
+                                 textfont=dict(color=INK, size=11),
+                                 hovertemplate="%{y}: %{x:.1f}%<extra>" + col + "</extra>"))
+        fig = base_layout(fig, "Public vs private employees, 2024 to 2025", "", 60 + 46 * len(t))
+        fig.update_layout(barmode="group", bargap=0.28, bargroupgap=0.08, hovermode="closest",
+                          legend=dict(orientation="h", y=1.04, x=0))
+        fig.update_xaxes(range=[0, max(100, float(t[["Public employees", "Private employees"]].max().max()) + 12)],
+                         ticksuffix="%", dtick=20, showgrid=True, gridcolor=GRID)
+        st.plotly_chart(fig, use_container_width=True)
+        top = t.reindex(t["gap"].abs().sort_values(ascending=False).index).head(3)
+        bits = [f"{label(k).lower()} ({r['Public employees']:.0f}% public vs {r['Private employees']:.0f}% private)"
+                for k, r in top.iterrows()]
+        callout("The biggest differences between public and private employees are in " + ", ".join(bits[:-1]) +
+                (", and " if len(bits) > 1 else "") + bits[-1] + ".", "Key finding")
+        html("<p class='note'>Sorted so the biggest gaps are at the top. Self employed workers are left out so both "
+             "groups are employees.</p>")
+
+    # 2. By industry group
+    html("<hr class='rule'>")
+    section("2. Where working conditions are weakest",
+            "The survey reports 8 broad industry groups. For each measure, the two groups with the least favourable "
+            "result are flagged.")
+    ind = c[c["subgroup"] == "CSWC industry group"].pivot_table(index="industry_naics", columns="construct",
+                                                                 values="raw_value")
+    def flag_table(cols):
+        worst = {}
+        for k in cols:
+            s = ind[k].dropna()
+            asc = SIGNALS[k][2] < 0          # lower is worse for favourable measures
+            worst[k] = set(s.sort_values(ascending=asc).index[:2])
+        counts = {g: sum(g in worst[k] for k in cols) for g in ind.index}
+        rows = []
+        for g in sorted(ind.index, key=lambda g: (-counts[g], g)):
+            cells = [f"<b>{g}</b>", f"{counts[g]} of {len(cols)}"]
+            for k in cols:
+                v = ind.loc[g, k]
+                if pd.isna(v):
+                    cells.append("<span class='note'>n/a</span>")
+                elif g in worst[k]:
+                    cells.append(pill(f"▲ {v:.0f}%", "warn"))
+                else:
+                    cells.append(f"{v:.0f}%")
+            rows.append(cells)
+        return rows, counts
+    key = [k for k in ["cswc_job_satisfied", "cswc_wlb_satisfied", "cswc_enough_time", "cswc_unpaid_work",
+                       "cswc_health_harm", "cswc_mistreatment"] if k in ind.columns]
+    if key:
+        rows, counts = flag_table(key)
+        html(table_html(["Industry group", "Flags"] + [label(k) for k in key], rows,
+                        numeric=tuple(range(1, len(key) + 2)), widths=["24%", "8%"] + [f"{68 // len(key)}%"] * len(key)))
+        most = max(counts.values())
+        tops = [g for g, n in counts.items() if n == most]
+        callout(f"{' and '.join(tops)} {'is' if len(tops) == 1 else 'are'} flagged on the most measures "
+                f"({most} of {len(key)}). This is where to start asking questions about working conditions.",
+                "Key finding")
+        html("<p class='note'>▲ marks the two least favourable groups for that measure. For satisfaction, enough time "
+             "and support, a lower share is less favourable; for unpaid work, health harm and mistreatment, a higher "
+             "share is.</p>")
+        with st.expander("Show all measures"):
+            allk = [k for k in order if k in ind.columns]
+            rows2, _ = flag_table(allk)
+            show = pd.DataFrame([[r[0].replace("<b>", "").replace("</b>", "")] + [ind.loc[r[0].replace("<b>", "").replace("</b>", ""), k] for k in allk] for r in rows2],
+                                columns=["Industry group"] + [label(k) for k in allk])
+            st.dataframe(show.round(1), hide_index=True, use_container_width=True)
+
+    # 3. Link with behaviour
+    lfs = df[(df["subgroup"] == "") & (df["industry_naics"].isin(TO_CSWC8)) & (df["year"].isin([2024, 2025]))]
+    emp = lfs[lfs["construct"] == "employment"].groupby("industry_naics")["raw_value"].mean()
+    beh = {}
+    for k in ("absence_rate", "short_tenure_share"):
+        s = lfs[lfs["construct"] == k].groupby("industry_naics")["raw_value"].mean()
+        s = s[s.index.isin(emp.index)]
+        if len(s) >= 10:
+            g = pd.DataFrame({"v": s, "w": emp.reindex(s.index), "grp": s.index.map(TO_CSWC8)})
+            beh[k] = g.groupby("grp").apply(lambda x: np.average(x["v"], weights=x["w"]))
+    if beh and not ind.empty:
+        html("<hr class='rule'>")
+        section("3. Do conditions line up with what people do?",
+                "Our Labour Force Survey measures (2024 and 2025 average) regrouped into the same 8 industry groups. "
+                "Each number runs from −1 to +1: plus means groups with more of the condition also have more time off "
+                "or more staff new in their job.")
+        rows, best = [], None
+        for k in order:
+            if k not in ind.columns:
+                continue
+            cells = [f"<b>{label(k)}</b>"]
+            for b_ in ("absence_rate", "short_tenure_share"):
+                if b_ not in beh:
+                    cells.append("<span class='note'>n/a</span>")
+                    continue
+                d = pd.concat([ind[k], beh[b_]], axis=1).dropna()
+                r = d.iloc[:, 0].rank().corr(d.iloc[:, 1].rank())
+                cells.append(f"{r:+.2f}".replace("-", "−"))
+                if best is None or abs(r) > abs(best[0]):
+                    best = (r, k, b_)
+            rows.append(cells)
+        html(table_html(["Working condition", "Link with time off", "Link with new in job"], rows, numeric=(1, 2),
+                        widths=["50%", "25%", "25%"]))
+        if best:
+            callout(f"The strongest pattern is between <b>{label(best[1]).lower()}</b> and "
+                    f"<b>{label(best[2]).lower()}</b> ({best[0]:+.2f}".replace("-", "−") +
+                    "). With only 8 industry groups this is a direction to explore, not a tested result: a link this "
+                    "size can easily appear by chance with so few groups.", "What we can say")
+        html("<p class='note'>Wholesale trade is counted with retail, because the Labour Force Survey reports them "
+             "together. Industries are weighted by employment when regrouped.</p>")
+
+    html("<hr class='rule'>")
+    callout("<ol style='margin:.2rem 0 0;padding-left:1.2rem'>"
+            "<li>This survey gives the first view of how private sector employees feel about their working conditions.</li>"
+            "<li>It is one round, so it shows where conditions are weaker today, not whether they warn of what comes next.</li>"
+            "<li>When Statistics Canada releases a second round, each industry group's change can be tested against "
+            "later absence and job changes, the same way as page 1.</li></ol>", "Bottom line")
+
+
 def page_needs():
     page_header("Question 4 of 4", "What would we need to predict?",
                 "Prediction means using earlier signals to forecast later outcomes <b>for the same teams or "
@@ -1378,7 +1548,7 @@ def page_needs():
             "The same teams tracked over time, so earlier signals can be lined up with later results",
             "Private partners named in the data room: Visier, Revelio Labs, Microsoft Viva, Workday Peakon"]),
         card("Public data to add next", items=[
-            "<b>Canadian Survey on Working Conditions:</b> workload, stress and satisfaction by industry",
+            "<b>Canadian Survey on Working Conditions, next round:</b> the 2024 to 2025 round is loaded (page 5); a second round would let us test conditions as an early warning",
             "<b>Ontario WSIB claims:</b> lost time injuries by industry",
             "<b>Indeed Hiring Lab:</b> job postings, monthly",
             "<b>GSS Time Use:</b> time pressure and sleep",
@@ -1404,7 +1574,8 @@ PAGES = {
     "2. Signal combinations": page_combinations,
     "3. Confidence check": page_confidence,
     "4. Public sector": page_public,
-    "5. Path to prediction": page_needs,
+    "5. Working conditions": page_conditions,
+    "6. Path to prediction": page_needs,
 }
 
 with st.sidebar:
