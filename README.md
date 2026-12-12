@@ -7,11 +7,7 @@ An interactive dashboard and a reproducible data pipeline that test what Canadia
 tell a business owner about workplace problems (turnover, absence, people planning to leave)
 **before** they happen, and what data it would take to actually predict them.
 
-<<<<<<< HEAD
-**Live dashboard:** https://workplace-early-warning-signals-snj.streamlit.app/
-=======
 **Live dashboard:** [workplace-early-warning-signals-snj.streamlit.app](https://workplace-early-warning-signals-snj.streamlit.app)
->>>>>>> ce9d33f (Add Canadian Survey on Working Conditions: new page 5, report and README updates)
 
 ---
 
